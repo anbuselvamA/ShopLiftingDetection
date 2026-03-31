@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Shoplifting Detection System</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Segoe UI', sans-serif; background: #0f0f1a; color: #fff; min-height: 100vh; }
+        .header { background: linear-gradient(135deg, #1a1a2e, #16213e); padding: 20px 40px; display: flex; align-items: center; gap: 15px; border-bottom: 2px solid #e94560; }
+        .header h1 { font-size: 24px; color: #e94560; }
+        .header p { font-size: 13px; color: #aaa; }
+        .badge { background: #e94560; color: white; padding: 4px 12px; border-radius: 20px; font-size: 12px; margin-left: auto; }
+        .container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+        .upload-card { background: #1a1a2e; border: 2px dashed #e94560; border-radius: 16px; padding: 50px; text-align: center; cursor: pointer; transition: all 0.3s; }
+        .upload-card:hover { background: #16213e; }
+        .upload-icon { font-size: 60px; margin-bottom: 15px; }
+        .upload-card h2 { font-size: 22px; margin-bottom: 10px; }
+        .upload-card p { color: #aaa; font-size: 14px; margin-bottom: 20px; }
+        #videoInput { display: none; }
+        .btn-upload { background: linear-gradient(135deg, #e94560, #c23152); color: white; border: none; padding: 12px 35px; border-radius: 25px; font-size: 16px; cursor: pointer; }
+        .video-preview { display: none; margin-top: 20px; text-align: center; }
+        .video-preview video { width: 100%; border-radius: 12px; border: 2px solid #333; }
+        .file-info { margin-top: 10px; color: #aaa; font-size: 13px; }
+        .btn-analyze { display: none; width: 100%; margin-top: 20px; background: linear-gradient(135deg, #e94560, #c23152); color: white; border: none; padding: 15px; border-radius: 12px; font-size: 18px; cursor: pointer; }
+        .loading { display: none; text-align: center; margin-top: 30px; padding: 30px; background: #1a1a2e; border-radius: 16px; }
+        .spinner { width: 60px; height: 60px; border: 5px solid #333; border-top: 5px solid #e94560; border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 20px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .results { display: none; margin-top: 30px; }
+        .verdict-card { padding: 30px; border-radius: 16px; text-align: center; margin-bottom: 20px; }
+        .verdict-danger { background: linear-gradient(135deg, #e94560, #c23152); }
+        .verdict-safe { background: linear-gradient(135deg, #00b894, #00a381); }
+        .verdict-card h2 { font-size: 28px; margin-bottom: 10px; }
+        .verdict-card p { font-size: 16px; opacity: 0.9; }
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; margin-bottom: 20px; }
+        .stat-card { background: #1a1a2e; border-radius: 12px; padding: 20px; text-align: center; border: 1px solid #333; }
+        .stat-card h3 { font-size: 28px; color: #e94560; }
+        .stat-card p { font-size: 12px; color: #aaa; margin-top: 5px; }
+        .alert-log { background: #1a1a2e; border-radius: 12px; padding: 20px; margin-bottom: 20px; border: 1px solid #333; }
+        .alert-log h3 { margin-bottom: 15px; color: #e94560; }
+        .log-item { background: #0f0f1a; padding: 10px 15px; border-radius: 8px; margin-bottom: 8px; font-size: 13px; color: #ff6b6b; border-left: 3px solid #e94560; }
+        .no-alerts { color: #00b894; font-size: 14px; }
+        .btn-download { display: block; width: 100%; background: linear-gradient(135deg, #0984e3, #0773c5); color: white; border: none; padding: 15px; border-radius: 12px; font-size: 16px; cursor: pointer; text-align: center; text-decoration: none; }
+        .btn-reset { display: block; width: 100%; margin-top: 10px; background: #333; color: white; border: none; padding: 12px; border-radius: 12px; font-size: 15px; cursor: pointer; }
+        .footer { text-align: center; padding: 30px; color: #555; font-size: 13px; margin-top: 40px; }
+    </style>
+</head>
+<body>
+<div class="header">
+    <div>
+        <h1>🚨 Shoplifting Detection System</h1>
+        <p>AI-Powered CCTV Video Analysis using YOLOv8</p>
+    </div>
+    <span class="badge">96.2% Accuracy</span>
+</div>
+<div class="container">
+    <div class="upload-card" onclick="document.getElementById('videoInput').click()">
+        <div class="upload-icon">📹</div>
+        <h2>Upload CCTV Video</h2>
+        <p>Click to upload your video file</p>
+        <p style="font-size:12px;color:#666;">Supported: MP4, AVI, MOV</p>
+        <br>
+        <button class="btn-upload">Choose Video File</button>
+    </div>
+    <input type="file" id="videoInput" accept="video/*" onchange="handleVideo(this)">
+    <div class="video-preview" id="videoPreview">
+        <video id="previewPlayer" controls></video>
+        <p class="file-info" id="fileInfo"></p>
+    </div>
+    <button class="btn-analyze" id="analyzeBtn" onclick="analyzeVideo()">🔍 Analyze Video</button>
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <h3>Analyzing Video...</h3>
+        <p style="color:#aaa;margin-top:10px;">YOLOv8 is processing every frame</p>
+    </div>
+    <div class="results" id="results">
+        <div class="verdict-card" id="verdictCard">
+            <h2 id="verdictText"></h2>
+            <p id="verdictSub"></p>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-card"><h3 id="statFrames">0</h3><p>Suspicious Frames</p></div>
+            <div class="stat-card"><h3 id="statTotal">0</h3><p>Total Frames</p></div>
+            <div class="stat-card"><h3 id="statConf">0%</h3><p>Detection Rate</p></div>
+        </div>
+        <div class="alert-log">
+            <h3>📋 Alert Log</h3>
+            <div id="alertLogContent"></div>
+        </div>
+        <a class="btn-download" id="downloadBtn" href="#" target="_blank">⬇️ Download Annotated Video</a>
+        <button class="btn-reset" onclick="resetPage()">🔄 Analyze Another Video</button>
+    </div>
+</div>
+<div class="footer"><p>Shoplifting Detection System • YOLOv8 • 96.2% Accuracy • 2026</p></div>
+<script>
+    let selectedFile = null;
+    function handleVideo(input) {
+        const file = input.files[0];
+        if (!file) return;
+        selectedFile = file;
+        document.getElementById("previewPlayer").src = URL.createObjectURL(file);
+        document.getElementById("videoPreview").style.display = "block";
+        document.getElementById("fileInfo").textContent = `📁 ${file.name} • ${(file.size/1024/1024).toFixed(1)} MB`;
+        document.getElementById("analyzeBtn").style.display = "block";
+        document.getElementById("results").style.display = "none";
+    }
+    function analyzeVideo() {
+        if (!selectedFile) return;
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("analyzeBtn").style.display = "none";
+        const formData = new FormData();
+        formData.append("video", selectedFile);
+        fetch("/predict", { method: "POST", body: formData })
+        .then(res => res.json())
+        .then(data => {
+            document.getElementById("loading").style.display = "none";
+            if (data.error) { alert("Error: " + data.error); return; }
+            showResults(data);
+        })
+        .catch(() => { document.getElementById("loading").style.display = "none"; alert("Something went wrong!"); });
+    }
+    function showResults(data) {
+        const isShoplifting = data.verdict.includes("SHOPLIFTING DETECTED");
+        const card = document.getElementById("verdictCard");
+        card.className = "verdict-card " + (isShoplifting ? "verdict-danger" : "verdict-safe");
+        document.getElementById("verdictText").textContent = data.verdict;
+        document.getElementById("verdictSub").textContent = isShoplifting ? "Suspicious activity detected!" : "No suspicious activity found.";
+        document.getElementById("statFrames").textContent = data.shoplifting_frames;
+        document.getElementById("statTotal").textContent = data.total_frames;
+        document.getElementById("statConf").textContent = data.confidence;
+        const logDiv = document.getElementById("alertLogContent");
+        logDiv.innerHTML = data.alert_log.length > 0
+            ? data.alert_log.map(l => `<div class="log-item">⚠️ ${l}</div>`).join("")
+            : '<p class="no-alerts">✅ No alerts — video appears normal</p>';
+        document.getElementById("downloadBtn").href = `/download/${data.timestamp}`;
+        document.getElementById("results").style.display = "block";
+        document.getElementById("results").scrollIntoView({ behavior: "smooth" });
+    }
+    function resetPage() {
+        selectedFile = null;
+        document.getElementById("videoInput").value = "";
+        document.getElementById("videoPreview").style.display = "none";
+        document.getElementById("analyzeBtn").style.display = "none";
+        document.getElementById("results").style.display = "none";
+        document.getElementById("loading").style.display = "none";
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+</script>
+</body>
+</html>
